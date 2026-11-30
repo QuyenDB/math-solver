@@ -5,5 +5,5 @@
 git clone https://github.com/opendatalab/UniMERNet.git
 cd UniMERNet/models
 git lfs install
-git clone https://huggingface.co/wanderkid/unimernet_tiny
+git clone https://huggingface.co/wanderkid/unimernet_small
 3. Run python app.py, then open index.html.
