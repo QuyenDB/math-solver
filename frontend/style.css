@@ -1,0 +1,900 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: radial-gradient(circle, #ead7c3, #fbf6ef, #dce0d9);
+    color: #52444a;
+    min-height: 100vh;
+}
+
+ocr-review {
+    max-width: 85%;
+}
+
+.ocr-review-title {
+    font-size: 13px;
+    color: #998e92;
+    margin-bottom: 8px;
+}
+
+.ocr-preview {
+    overflow-x: auto;
+    padding: 6px 0;
+    white-space: normal;
+}
+
+.ocr-input {
+    width: 100%;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+
+    border: 1px solid #ded6d0;
+    border-radius: 8px;
+    outline: none;
+
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.4;
+    resize: vertical;
+}
+
+.ocr-input:focus {
+    border-color: #a9959e;
+}
+
+.ocr-solve {
+    padding: 8px 18px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: #52444a;
+    color: white;
+    cursor: pointer;
+}
+
+.ocr-solve:hover {
+    background: #6a5a61;
+}
+
+/* 2. Khung ứng dụng */
+.app {
+    min-height: 100vh;
+    display: flex;
+    position: relative;
+}
+
+/* 3. Nút menu */
+.menu-btn {
+    position: fixed;
+    top: 10%;
+    left: 24px;
+
+    width: 52px;
+    height: 52px;
+
+    border: none;
+    border-radius: 50%;
+    background-color: transparent;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    color: #52444a;
+
+    font-size: 30px;
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    /* Quan trọng: nằm trên sidebar */
+    z-index: 200;
+
+    transition: transform 0.5s ease;
+}
+
+
+/* Khi sidebar mở */
+.menu-btn.active {
+    left: calc(26px + var(--sidebar-width));
+    right: auto;
+
+    /* Nút nằm chính giữa cạnh phải sidebar */
+    transform: translateX(-50%) rotate(-180deg);
+}
+
+
+/* 4. Nội dung chính */
+.main-content {
+    width: 100%;
+    max-width: 900px;
+
+    margin: 0 auto;
+    padding: 48px 24px;
+
+    transition:
+        width 0.35s ease,
+        margin 0.35s ease;
+}
+
+.app.sidebar-open .main-content {
+    width: calc(100% - var(--sidebar-width));
+    max-width: none;
+
+    margin-left: var(--sidebar-width);
+    margin-right: 0;
+}
+
+/* 5. Tiêu đề */
+.page-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.page-header h1 {
+    font-size: 30px;
+    color: #52444a;
+}
+
+/* 6. Khu vực chat */
+.chat-area {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+/* 7. Danh sách tin nhắn */
+.chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    width: 100%;
+
+    max-height: calc(100vh - 220px);
+    overflow-y: auto;
+
+    padding: 10px 5px 30px;
+    padding-bottom: 160px;
+    scroll-behavior: smooth;
+}
+
+/* Tin nhắn AI */
+.ai-message {
+    align-self: flex-start;
+
+    width: fit-content;
+    max-width: 75%;
+
+    padding: 12px 16px;
+
+    background: white;
+    color: #52444a;
+
+    border-radius: 18px 18px 18px 4px;
+
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+
+    margin-left: 12px;
+}
+
+/* 8. Thanh nhập chat */
+.chat-input-area {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+
+    width: min(760px, calc(100vw - 48px));
+    padding: 14px 16px;
+
+    background-color: white;
+    border: none;
+    border-radius: 24px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+
+    position: fixed;
+    bottom: 50px;
+
+    /* Căn giữa màn hình ban đầu */
+    left: 50vw;
+    transform: translateX(-50%);
+}
+
+/* Một dòng chat trong Your Chats */
+.chat-history-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+}
+
+.chat-history-wrapper .sidebar-item {
+    flex: 1;
+    min-width: 0;
+}
+
+#chatHistory,
+#categoryList {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+/* Nút chuyển chat vào course */
+.move-chat-select {
+    width: 25px;
+    flex-shrink: 0;
+
+    border: none;
+    background: transparent;
+
+    color: #998e92;
+    cursor: pointer;
+
+    outline: none;
+    font-size: 12px;
+}
+
+.move-chat-select option {
+    max-width: 180px;
+}
+
+/* Mỗi course */
+.course-wrapper {
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+/* Nút course */
+.course-item {
+    width: 100%;
+}
+
+/* Mũi tên */
+.course-arrow {
+    margin-left: auto;
+    font-size: 10px;
+
+    transition: transform 0.2s ease;
+}
+
+.course-item.expanded .course-arrow {
+    transform: rotate(180deg);
+}
+
+/* Danh sách chat bên trong course */
+.course-chats {
+    display: none;
+
+    flex-direction: column;
+    gap: 4px;
+
+    margin-left: 27px;
+    padding-left: 10px;
+
+    border-left: 1px solid #ded6d0;
+}
+
+.course-chats.show {
+    display: flex;
+}
+
+/* Từng chat bên trong course */
+.course-chat-item {
+    width: 100%;
+
+    padding: 9px 8px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+    color: #74666c;
+
+    text-align: left;
+    font-size: 12px;
+
+    cursor: pointer;
+
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.course-chat-item:hover,
+.course-chat-item.selected {
+    background: #eae3dc;
+}
+
+/* Khi sidebar mở */
+.app.sidebar-open .chat-input-area {
+    left: calc(
+        var(--sidebar-width) +
+        (100vw - var(--sidebar-width)) / 2
+    );
+
+    width: min(
+        760px,
+        calc(100vw - var(--sidebar-width) - 48px)
+    );
+}
+
+/* 9. Nút thêm tệp */
+.attach-btn {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+
+    border: none;
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+
+    color: #52444a;
+    font-size: 36.5px;
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.attach-btn:hover {
+    color: #8b747e;
+}
+
+/* Nhóm nút đính kèm */
+.attach-container {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+}
+
+/* Option nằm phía trên nút cộng */
+.attach-menu {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 0;
+
+    display: flex;
+    flex-direction: row;
+    gap: 2px;
+
+    padding: 5px;
+    background: white;
+    border: 1px solid #eeeeee;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+
+    width: max-content;
+    z-index: 20;
+
+    /* Mặc định ẩn menu */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    pointer-events: none;
+
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease,
+        visibility 0.2s ease;
+
+}
+
+.attach-menu.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+/* Kiểu của từng lựa chọn */
+.attach-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    width: 60px;
+    min-height: 50px;
+    padding: 10px 6px;
+
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: #52444a;
+
+    font-size: 30px;
+    cursor: pointer;
+}
+
+.attach-option i {
+    font-size: 30px;
+}
+
+.attach-option:hover {
+    color: #ead7c3;
+}
+
+/* 10. Ô nhập */
+#question {
+    flex: 1;
+    min-width: 0;
+    min-height: 38px;
+    max-height: 180px;
+
+    padding: 9px 0;
+
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+
+    resize: none;
+    overflow-y: auto;
+}
+
+#question:focus {
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+#question::placeholder {
+    color: #888888;
+}
+
+/* 11. Danh sách tệp đính kèm */
+.file-preview {
+    position: absolute;
+
+    bottom: calc(100% + 12px);
+    left: 0;
+    
+    width: 100%;
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 12px;
+
+    background: white;
+    border-radius: 16px;
+
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+
+    z-index: 50;
+}
+
+.file-preview:empty {
+    display: none;
+}
+
+/* Một ảnh trong preview */
+.preview-item {
+    position: relative;
+    width: 85px;
+    height: 85px;
+}
+
+.preview-item img {
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+
+    border-radius: 10px;
+}
+
+/* Nút xóa ảnh */
+.remove-image {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+
+    width: 22px;
+    height: 22px;
+
+    border: none;
+    border-radius: 50%;
+
+    background: #52444a;
+    color: white;
+
+    cursor: pointer;
+}
+
+/* Ảnh sau khi gửi */
+.user-images {
+    align-self: flex-end;
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    max-width: 75%;
+    margin-top: -8px;
+}
+
+.user-images img {
+    width: 180px;
+    max-width: 100%;
+    max-height: 220px;
+
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+/* 12. Khu vực lời giải */
+.answer-area {
+    max-width: 760px;
+    margin: 24px auto 0;
+    padding: 20px 0;
+    line-height: 1.7;
+}
+
+/* Luôn ẩn khi có thuộc tính hidden */
+.answer-area[hidden] {
+    display: none !important;
+}
+
+.answer-area h2 {
+    font-size: 20px;
+    margin-bottom: 12px;
+}
+
+#answer {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+
+.user-message {
+    align-self: flex-end;
+
+    width: fit-content;
+    max-width: 75%;
+
+    padding: 12px 16px;
+
+    background: #e8edff;
+    color: #222;
+
+    border-radius: 18px 18px 4px 18px;
+
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+/* Tên tệp đính kèm */
+.user-file {
+    align-self: flex-end;
+    max-width: 80%;
+    padding: 8px 12px;
+    margin-top: -12px;
+    border-radius: 10px;
+    background-color: #f0f0f0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+/* Nút gửi tin nhắn */
+.send-btn {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+
+    border: none;
+    border-radius: 50%;
+
+    background: none;
+    color: #52444a;
+
+    font-size: 20px;
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    transition: 0.2s ease;
+}
+
+.send-btn:hover {
+    color: #8b747e;
+}
+
+/* SIDEBAR */
+:root {
+    --sidebar-width: 23%;
+    --sidebar-background: #f7f3ed;
+}
+
+.sidebar {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+
+    /* Tạo khoảng cách với màn hình */
+    top: 30px;
+    left: 20px;
+    bottom: 30px;
+
+    width: var(--sidebar-width);
+
+    padding: 30px 20px;
+
+    background: #f7f3ed;
+
+    border-radius: 24px;
+
+    box-shadow: 0 8px 35px rgba(0, 0, 0, 0.12);
+
+    /* Thứ tự hiển thị */
+    z-index: 100;
+
+    /* Ẩn sidebar ban đầu */
+    transform: translateX(calc(-100% - 40px));
+
+    transition: transform 0.5s ease;
+
+    overflow-y: auto;
+}
+
+/* Khi sidebar mở */
+.sidebar.active {
+    transform: translateX(0);
+}
+
+/* Account */
+
+.sidebar-account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 5px;
+    margin-bottom: 25px;
+}
+
+.account-avatar {
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    color: #52444a;
+    font-size: 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+.account-info {
+    flex: 1;
+}
+
+.account-info h3 {
+    font-size: 15px;
+}
+
+.account-info p {
+    font-size: 12px;
+    color: #998e92;
+}
+
+.account-menu {
+    border: none;
+    background: transparent;
+    color: #52444a;
+    cursor: pointer;
+    font-size: 18px;
+    margin-right: 5px;
+}
+
+/* New chat */
+
+.new-chat-btn {
+    width: 100%;
+    padding: 12px;
+
+    border: 1px solid #ded6d0;
+    border-radius: 10px;
+
+    background: white;
+    color: #52444a;
+
+    text-align: left;
+    cursor: pointer;
+    margin-bottom: 30px;
+}
+
+/* Sections */
+
+.sidebar-section {
+    margin-bottom: 28px;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.sidebar-section h4 {
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    color: #a69a9d;
+    margin: 0 0 12px 8px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.section-heading button {
+    border: none;
+    background: transparent;
+    color: #52444a;
+    cursor: pointer;
+    padding: 5px 8px;
+}
+
+/* Floating panel */
+.course-popup {
+    position: absolute;
+
+    top: 35px;
+    right: 0;
+
+    width: min(280px, 100%);
+
+    padding: 18px;
+
+    background: white;
+
+    border: 1px solid #eee;
+    border-radius: 14px;
+
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+
+    z-index: 150;
+
+    display: none;
+}
+
+.course-popup.show {
+    display: block;
+}
+
+.course-popup h4 {
+    margin: 0 0 14px;
+    font-size: 14px;
+    color: #52444a;
+}
+
+.course-popup input {
+    width: 100%;
+    padding: 10px;
+
+    border: 1px solid #ded6d0;
+    border-radius: 8px;
+
+    outline: none;
+    font-family: inherit;
+}
+
+.course-popup input:focus {
+    border-color: #a9959e;
+}
+
+.course-popup-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+
+    margin-top: 14px;
+}
+
+.course-popup-actions button {
+    padding: 8px 12px;
+
+    border: none;
+    border-radius: 8px;
+
+    cursor: pointer;
+}
+
+#cancelCourseBtn {
+    background: #f0ece8;
+    color: #52444a;
+}
+
+#createCourseBtn {
+    background: #52444a;
+    color: white;
+}
+
+/* Items */
+
+.sidebar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    width: 100%;
+    padding: 11px 10px;
+
+    border: none;
+    border-radius: 9px;
+
+    background: transparent;
+    color: #52444a;
+
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sidebar-item i {
+    width: 17px;
+    text-align: center;
+}
+
+.sidebar-item:hover {
+    background: #eae3dc;
+}
+
+/* Chat đang được chọn */
+.sidebar-item.selected {
+    background: #eae3dc;
+    font-weight: 600;
+}
+
+/* Nội dung chat dài */
+.sidebar-item span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+/* 13. Giao diện điện thoại */
+@media (max-width: 600px) {
+    .menu-btn {
+        top: 10%;
+    }
+
+    .main-content {
+        padding: 76px 16px 24px;
+    }
+
+    .page-header {
+        margin-bottom: 28px;
+    }
+
+    .page-header h1 {
+        font-size: 26px;
+    }
+
+    .chat-input-area {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+}

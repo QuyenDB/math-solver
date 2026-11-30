@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Math Solver - Giải bài tập</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://kit.fontawesome.com/bd5f6d62e0.js" crossorigin="anonymous"></script>
+
+    <!-- KaTeX renders the LaTeX that Gemini returns -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+    <!-- script.js: ONCE, and LAST -->
+    <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="app">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <!-- Account -->
+        <div class="sidebar-account">
+            <div class="account-avatar">
+                <i class="fa-solid fa-circle-user"></i>
+            </div>
+
+            <div class="account-info">
+                <h3>Anonymous</h3>
+            </div>
+
+            <button class="account-menu" type="button">
+                <i class="fa-solid fa-ellipsis"></i>
+            </button>
+        </div>
+
+        <!-- New chat -->
+        <button class="new-chat-btn" type="button">
+            <i class="fa-solid fa-plus"></i>
+            New chat
+        </button>
+
+        <!-- Chat history -->
+        <div class="sidebar-section">
+
+            <h4>YOUR CHATS</h4>
+
+            <div class="sidebar-list" id="chatHistory">
+            </div>
+
+        </div>
+
+        <!-- Exercise categories -->
+        <div class="sidebar-section">
+
+            <div class="section-heading">
+                <h4>MY COURSES</h4>
+
+                <button
+                    id="addCategoryBtn"
+                    type="button"
+                    title="Add category"
+                >
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+            </div>
+
+            <div class="sidebar-list" id="categoryList">
+
+            </div>
+
+            <!-- Floating panel tạo course -->
+            <div class="course-popup" id="coursePopup">
+
+                <h4>Create new course</h4>
+
+                <input
+                    type="text"
+                    id="courseName"
+                    placeholder="Enter course name..."
+                >
+
+                <div class="course-popup-actions">
+
+                    <button id="cancelCourseBtn" type="button">
+                        Cancel
+                    </button>
+
+                    <button id="createCourseBtn" type="button">
+                        Create
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </aside>
+
+    <!-- Nút menu -->
+    <button class="menu-btn" type="button" aria-label="Open menu">
+        <i class="fa-solid fa-circle-chevron-down fa-rotate-270 fa-lg"></i>
+    </button>
+
+    <!-- Khu vực nội dung chính -->
+    <section class="main-content">
+     
+        <!-- Khu vực hiển thị hội thoại -->
+        <section class="chat-area">
+
+            <!-- Các tin nhắn sẽ được thêm vào đây -->
+            <div id="chatMessages" class="chat-messages"></div>
+
+            <!-- Thanh nhập tin nhắn -->
+            <div class="chat-input-area">
+
+                <!-- Nhóm nút đính kèm -->
+                <div class="attach-container">
+
+                    <!-- Menu chứa hai lựa chọn -->
+                    <div class="attach-menu" id="attachMenu">
+
+                        <button class="attach-option" id="imageOption" type="button">
+                            <i class="fa-regular fa-image"></i>
+                        </button>
+
+                        <button class="attach-option" id="drawOption" type="button">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+
+                    </div>
+
+                    <!-- Nút cộng -->
+                    <button
+                        id="attachButton"
+                        class="attach-btn"
+                        type="button"
+                        aria-label="Attach files"
+                        title="Attach files"
+                    >
+                        <i class="fa-solid fa-circle-plus"></i>
+                    </button>
+
+                </div>
+                <!-- Chọn nhiều loại tệp -->
+                <input
+                    type="file"
+                    id="fileInput"
+                    accept="image/*,.pdf,.doc,.docx,.txt"
+                    multiple
+                    hidden
+                >
+
+                <!-- Ô nhập nội dung -->
+                <textarea
+                    id="question"
+                    placeholder="Ask something..."
+                    rows="1"
+                ></textarea>
+
+                <!-- Nút gửi tin nhắn -->
+                <button id="sendButton" class="send-btn" type="button">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+
+                <!-- Hiển thị các tệp đã chọn -->
+                <div id="filePreview" class="file-preview"></div>
+
+            </div>
+
+        </section>
+
+        <!-- Khu vực lời giải: ban đầu được ẩn -->
+        <section id="answerArea" class="answer-area" hidden>
+            <h2>Lời giải</h2>
+            <div id="answer"></div>
+        </section>
+
+
+    </section>
+
+  </main>
+</body>
+</html>
