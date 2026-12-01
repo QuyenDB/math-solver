@@ -1931,3 +1931,57 @@ html[data-tab-hidden] *::after {
   .app:not(.sidebar-open) .chat-prompts { left: calc(26px + 50vw); }
   .chat-disclaimer { font-size: 11px; }
 }
+
+
+/* OCR review card (uses the theme variables, so dark mode works) */
+.ocr-review {
+  max-width: 760px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 16px;
+  white-space: normal;
+}
+
+.ocr-review-title { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+
+.ocr-preview { overflow-x: auto; padding: 4px 0; }
+
+.ocr-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+}
+.ocr-input:focus { border-color: var(--coral); }
+
+.ocr-solve {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: inherit;
+  cursor: pointer;
+}
+.ocr-solve:hover { opacity: 0.85; }
+.ocr-solve:disabled { opacity: 0.5; cursor: default; }
+
+/* Markdown code inside AI replies */
+.ai-message code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--line);
+  font-family: Consolas, monospace;
+  font-size: 0.9em;
+}
+.ai-message code.md-block { display: block; padding: 10px 12px; margin: 8px 0; overflow-x: auto; }

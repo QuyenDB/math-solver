@@ -308,8 +308,45 @@ function closeChatPopovers() {
 function showAIMessage(text) {
   const el = document.createElement("div");
   el.className = "ai-message";
-  el.textContent = text;
   chatMessages.appendChild(el);
+  setAIText(el, text);
+  return el;
+}
+
+// Math is detected first so Markdown rules never touch the LaTeX inside it
+const MATH_PATTERN = /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\$)(?:\\.|[^$\\\n])+?\$/g;
+
+// Small, safe Markdown renderer: **bold**, *italic*, `code`, # headings, - bullets.
+// All text is HTML-escaped first, so the reply can never inject HTML.
+function renderMarkdown(text) {
+  const stash = [];
+  const keep = html => { stash.push(html); return "\u0000" + (stash.length - 1) + "\u0000"; };
+  const escapeHtml = value => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  let out = String(text);
+
+  // 1. Protect code and math from the formatting rules below
+  out = out.replace(/```[^\n]*\n?([\s\S]*?)```/g,
+    (_, code) => keep('<code class="md-block">' + escapeHtml(code.replace(/\n$/, "")) + "</code>"));
+  out = out.replace(/`([^`\n]+)`/g, (_, code) => keep("<code>" + escapeHtml(code) + "</code>"));
+  out = out.replace(MATH_PATTERN, match => keep(escapeHtml(match)));
+
+  // 2. Escape the rest, then apply the formatting
+  out = escapeHtml(out);
+  // Gemini sometimes writes simple HTML tags instead of Markdown: allow only these, with no attributes
+  out = out.replace(/&lt;(\/?)(strong|b|em|i|u|sub|sup)&gt;/gi, "<$1$2>").replace(/&lt;br\s*\/?&gt;/gi, "<br>");
+  out = out.replace(/^([ \t]*)#{1,6}[ \t]+(.+)$/gm, "$1<strong>$2</strong>");
+  out = out.replace(/^([ \t]*)[-*+][ \t]+/gm, "$1\u2022 ");
+  out = out.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, "$1<em>$2</em>");
+
+  // 3. Put the protected parts back
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[i]);
+}
+
+// Write text into an AI bubble and typeset its formulas with KaTeX
+function setAIText(el, text) {
+  el.innerHTML = renderMarkdown(text);
 
   if (typeof renderMathInElement === "function") {
     renderMathInElement(el, {
@@ -325,9 +362,8 @@ function showAIMessage(text) {
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-async function saveAIMessage(text) {
-  if (!currentChat) return;
-  const chat = currentChat;
+async function saveAIMessage(text, chat = currentChat) {
+  if (!chat) return;
   chat.messages.push({ role: "ai", text, images: [] });
   const { error } = await db.from("messages").insert({ chat_id: chat.id, role: "ai", text });
   if (error) showDbError("Không lưu được câu trả lời của AI", error);
@@ -340,37 +376,278 @@ function appendUserBubble(text) {
   chatMessages.appendChild(bubble);
 }
 
+/* ---------- AI + OCR ---------- */
+
+const API_URL = "http://127.0.0.1:5000/api/chat";
+const OCR_URL = "http://127.0.0.1:5000/api/ocr";
+
+// true  = after OCR, show the LaTeX in an editable box and wait for "Solve"
+// false = send the OCR result straight to Gemini
+const REVIEW_OCR = true;
+
+// Saved AI messages that start with this text hold the OCR result of an image
+const OCR_PREFIX = "Recognized from image:";
+
+// Send each image (data URL) to UniMERNet through the Flask backend -> LaTeX strings
+async function recognizeImages(dataUrls) {
+  const results = [];
+
+  for (const image of dataUrls) {
+    const response = await fetch(OCR_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image }),
+      signal: AbortSignal.timeout(180000)   // the first image loads the model
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "OCR failed");
+
+    results.push(data.latex);
+  }
+
+  return results;
+}
+
+// The bubble that shows (and stores) the recognized formulas
+function ocrBubbleText(latexList) {
+  return OCR_PREFIX + "\n" + latexList
+    .map((latex, i) => (latexList.length > 1 ? "Image " + (i + 1) + ": " : "") + "$$" + latex + "$$")
+    .join("\n");
+}
+
+// Turn the saved chat into the history Gemini receives.
+// An OCR bubble is merged into the user message that came just before it.
+function buildHistory(chat) {
+  const history = [];
+
+  for (const m of chat.messages) {
+    if (m.role === "ai" && m.text && m.text.startsWith(OCR_PREFIX)) {
+      const formulas = m.text.slice(OCR_PREFIX.length).trim();
+      const previous = history[history.length - 1];
+
+      if (previous && previous.role === "user") {
+        previous.text += "\n\nAttached image, read by OCR (may contain small errors):\n" + formulas;
+      } else {
+        history.push({
+          role: "user",
+          text: "Solve the following. It was read from an image by OCR and may contain small errors:\n" + formulas
+        });
+      }
+      continue;
+    }
+
+    if (!m.text) continue;
+    history.push({ role: m.role === "user" ? "user" : "model", text: m.text });
+  }
+
+  return history;
+}
+
+// Ask Gemini (through Flask) about the chat so far, then show and save the answer
+async function askGemini(chat) {
+  const aiElement = currentChat === chat ? showAIMessage("Thinking...") : null;
+  sendButton.disabled = true;
+
+  let answer = null;
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ history: buildHistory(chat) }),
+      signal: AbortSignal.timeout(180000)
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Request failed");
+
+    answer = data.answer;
+  } catch (error) {
+    if (aiElement) setAIText(aiElement, "Error: " + error.message);
+  } finally {
+    sendButton.disabled = false;
+  }
+
+  if (answer === null) return;
+
+  if (aiElement && aiElement.isConnected) {
+    setAIText(aiElement, answer);
+  } else if (currentChat === chat) {
+    showAIMessage(answer);          // the user left and came back while waiting
+  }
+
+  await saveAIMessage(answer, chat);
+}
+
+// Editable box: check / fix the recognized LaTeX before Gemini sees it
+function showOCRReview(chat, latexList) {
+  const card = document.createElement("div");
+  card.classList.add("ai-message", "ocr-review");
+
+  const title = document.createElement("div");
+  title.classList.add("ocr-review-title");
+  title.textContent = "Recognized from image. Check it and fix any mistakes:";
+  card.appendChild(title);
+
+  const fields = [];
+
+  const solveButton = document.createElement("button");
+  solveButton.type = "button";
+  solveButton.classList.add("ocr-solve");
+  solveButton.textContent = "Solve";
+
+  latexList.forEach(latex => {
+    const preview = document.createElement("div");
+    preview.classList.add("ocr-preview");
+
+    const input = document.createElement("textarea");
+    input.classList.add("ocr-input");
+    input.value = latex;
+    input.rows = 3;
+    input.spellcheck = false;
+
+    const renderPreview = () => {
+      if (typeof katex === "undefined") { preview.textContent = input.value; return; }
+      try {
+        katex.render(input.value, preview, { displayMode: true, throwOnError: false });
+      } catch (error) {
+        preview.textContent = input.value;
+      }
+    };
+
+    input.addEventListener("input", renderPreview);
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        solveButton.click();
+      }
+    });
+
+    renderPreview();
+    card.appendChild(preview);
+    card.appendChild(input);
+    fields.push(input);
+  });
+
+  solveButton.addEventListener("click", async () => {
+    solveButton.disabled = true;
+
+    const finalLatex = fields.map(field => field.value.trim()).filter(Boolean);
+
+    if (finalLatex.length === 0) {
+      card.remove();
+      return;
+    }
+
+    // Replace the card with the final formula, and save it to the chat
+    const text = ocrBubbleText(finalLatex);
+    card.replaceWith(showAIMessage(text));
+
+    await saveAIMessage(text, chat);
+    await askGemini(chat);
+  });
+
+  card.appendChild(solveButton);
+  chatMessages.appendChild(card);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// Show the message, save it, run OCR on images, then ask Gemini
 async function sendMessage() {
   const message = question.value.trim();
   if (!message && selectedImages.length === 0) return;
+  if (sendButton.disabled) return;          // a request is already running
 
-  if (!currentChat) {
-    await createNewChat();
-    if (!currentChat) return;
+  sendButton.disabled = true;
+  let ocrElement = null;
+
+  try {
+    if (!currentChat) {
+      await createNewChat();
+      if (!currentChat) return;
+    }
+
+    const chat = currentChat;
+    const files = [...selectedImages];
+    question.value = "";
+    question.style.height = "auto";
+    selectedImages = [];
+    renderImagePreview();
+
+    if (files.length > 0) await appendAttachmentsToChat(files);
+    if (message) appendUserBubble(message);
+
+    // Only images can be read for now (OCR); other files are just stored
+    const imageFiles = files.filter(isImageAttachment);
+    const otherFiles = files.filter(file => !isImageAttachment(file));
+    const dataUrls = await Promise.all(imageFiles.map(readImage));
+
+    if (dataUrls.length > 0) ocrElement = showAIMessage("Reading the image...");
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    // OCR and the upload to Storage run at the same time
+    const ocrPromise = dataUrls.length > 0
+      ? recognizeImages(dataUrls).then(latex => ({ latex }), error => ({ error }))
+      : Promise.resolve(null);
+
+    const fileUrls = (await Promise.all(files.map(uploadImage))).filter(Boolean);
+
+    if (!message && fileUrls.length === 0) {
+      if (ocrElement) ocrElement.remove();
+      return alert("Không tải được tệp lên, tin nhắn chưa được gửi.");
+    }
+    if (fileUrls.length < files.length) {
+      alert("Có tệp không tải lên được (kiểm tra giới hạn MIME của bucket Supabase), tin nhắn sẽ lưu các tệp hợp lệ.");
+    }
+
+    chat.messages.push({ role: "user", text: message, images: fileUrls });
+    const { error } = await db.from("messages").insert({ chat_id: chat.id, role: "user", text: message, images: fileUrls });
+    if (error) showDbError("Không lưu được tin nhắn", error);
+
+    // Name a new chat after its first message
+    if (chat.title === "New chat" && message) {
+      const title = message.slice(0, 30);
+      chat.title = title;
+      db.from("chats").update({ title }).eq("id", chat.id)
+        .then(result => { if (result.error) console.error(result.error); });
+      renderChatHistory();
+    }
+
+    if (otherFiles.length > 0 && currentChat === chat) {
+      showAIMessage("Note: I can only read images for now, so " +
+        otherFiles.map(file => file.name).join(", ") + " was attached but not read.");
+    }
+
+    // Step 1: OCR result
+    const ocr = await ocrPromise;
+    let hasFormula = false;
+
+    if (ocr && ocr.error) {
+      setAIText(ocrElement, "OCR error: " + ocr.error.message);
+    } else if (ocr) {
+      hasFormula = true;
+
+      if (REVIEW_OCR && currentChat === chat) {
+        // The user checks the LaTeX; the "Solve" button continues from here
+        ocrElement.remove();
+        showOCRReview(chat, ocr.latex);
+        return;
+      }
+
+      const text = ocrBubbleText(ocr.latex);
+      setAIText(ocrElement, text);
+      await saveAIMessage(text, chat);
+    }
+
+    // Nothing for Gemini to answer (no text, and OCR failed or no image)
+    if (!message && !hasFormula) return;
+
+    // Step 2: Gemini
+    await askGemini(chat);
+  } finally {
+    sendButton.disabled = false;
   }
-
-  const chat = currentChat;
-  const files = [...selectedImages];
-  question.value = "";
-  question.style.height = "auto";
-  selectedImages = [];
-  renderImagePreview();
-
-  if (files.length > 0) await appendAttachmentsToChat(files);
-  if (message) appendUserBubble(message);
-  chatMessages.scrollTop = chatMessages.scrollHeight;
-
-  const fileUrls = (await Promise.all(files.map(uploadImage))).filter(Boolean);
-  if (!message && fileUrls.length === 0) {
-    return alert("Không tải được tệp lên, tin nhắn chưa được gửi.");
-  }
-  if (fileUrls.length < files.length) {
-    alert("Có tệp không tải lên được (kiểm tra giới hạn MIME của bucket Supabase), tin nhắn sẽ lưu các tệp hợp lệ.");
-  }
-
-  chat.messages.push({ role: "user", text: message, images: fileUrls });
-  const { error } = await db.from("messages").insert({ chat_id: chat.id, role: "user", text: message, images: fileUrls });
-  if (error) showDbError("Không lưu được tin nhắn", error);
 }
 
 async function createNewChat() {
