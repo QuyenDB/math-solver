@@ -1,2 +1,13 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Python environments and generated files
+.venv*/
 venv/
-venv/
+__pycache__/
+*.py[cod]
+
+# Optional OCR source checkout and downloaded model weights
+/UniMERNet/
